@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Department Document Viewer</title>
+
+  <!-- Tailwind + Icons -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+
+  <!-- YAML + Markdown -->
+  <script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+<style>
+  :root {
+    --brand-gradient: linear-gradient(to right, #00acea 0%, #89ba17 52%, #ffe900 99%);
+  }
+  .brand-divider {
+    height: 6px;
+    background: var(--brand-gradient);
+    border-radius: 9999px;
+  }
+
+  /* 设置全局字体 */
+  body {
+    font-family: "HelveticaNeueeTextPro", -apple-system, BlinkMacSystemFont,
+                 "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  .fade-in { animation: fadeIn 0.25s ease-in-out; }
+  @keyframes fadeIn { from { opacity:0; transform: translateY(6px);} to { opacity:1; transform: translateY(0);} }
+  .card { transition: transform .15s ease, box-shadow .15s ease; }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 12px 20px -10px rgba(0,0,0,.15); }
+  #sidebarContent::-webkit-scrollbar { width: 6px; }
+  #sidebarContent::-webkit-scrollbar-thumb { background: #cbd5e0; border-radius: 3px; }
+  #sidebarContent::-webkit-scrollbar-thumb:hover { background: #a0aec0; }
+
+  /* Minimal markdown tweaks */
+  .md :is(h1,h2,h3,h4){font-weight:700;color:#1f2937;margin-top:1rem;margin-bottom:.5rem}
+  .md p{margin:.5rem 0;color:#4b5563}
+  .md ul{list-style:disc;padding-left:1.25rem;margin:.5rem 0}
+  .md code{background:#f3f4f6;padding:.15rem .35rem;border-radius:.25rem;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .md pre{background:#0b1021;color:#e5e7eb;padding:1rem;border-radius:.5rem;overflow:auto}
+  .md a{color:#2563eb;text-decoration:underline}
+  .badge{font-size:.75rem;line-height:1;padding:.25rem .5rem;border-radius:.375rem;white-space:nowrap}
+</style>
+
+</head>
+
+<body class="bg-gray-50 min-h-screen">
+  <div class="container mx-auto px-4 py-8">
+    <!-- Header -->
+  <header class="mb-8">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between">
+      <!-- 左侧文字 -->
+      <div class="text-center md:text-left mb-4 md:mb-0">
+        <h1 class="text-3xl font-bold text-gray-800 mb-2">
+          DSCN DD Systems Access Guidance
+        </h1>
+        <p class="text-gray-600">
+          Access systems for your department
+        </p>
+      </div>
+
+      <!-- 右侧 / 下方 logo -->
+      <div class="flex justify-center md:justify-end">
+        <img 
+          src="https://cdn.cookielaw.org/logos/d81d7cfe-e2ef-457a-9e62-d8359d6168f6/018f3077-cdde-796c-9b46-e7522cc26d28/03e37416-b823-450e-99e2-ab843c297d83/Daiichi-Sankyo_Logo.png" 
+          alt="Daiichi Sankyo Logo" 
+          class="h-8 sm:h-10 md:h-12 lg:h-14 w-auto"
+        >
+      </div>
+    </div>
+  </header>
+
+
+    <!-- Controls -->
+
+<div class="bg-white rounded-lg shadow-md mb-8 overflow-hidden">
+  <!-- 渐变分隔线 -->
+  <div class="brand-divider"></div>
+
+  <!-- 卡片主体 -->
+  <div class="p-6">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <h2 class="text-xl font-semibold text-gray-700">Select Your Department</h2>
+        <p class="text-sm text-gray-500">Filter and search relevant documentation</p>
+      </div>
+
+      <div class="flex flex-col md:flex-row gap-3 md:items-center">
+        <!-- Search -->
+        <div class="relative">
+          <input id="searchInput" type="search" placeholder="Search systems..."
+            class="w-full md:w-72 bg-white border border-gray-300 text-gray-700 py-3 pl-10 pr-4 rounded-lg leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"/>
+          <i class="fas fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+        </div>
+
+        <!-- Department select -->
+        <div class="relative">
+          <select id="departmentSelect"
+            class="block appearance-none w-full md:w-64 bg-white border border-gray-300 text-gray-700 py-3 px-4 pr-8 rounded-lg leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all">
+            <option value="" disabled selected>Select department</option>
+            <!-- options populated by JS -->
+          </select>
+          <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-700">
+            <i class="fas fa-chevron-down"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="selectedDeptIndicator" class="mt-4 hidden">
+      <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800">
+        <i class="fas fa-building mr-2"></i>
+        Viewing docs for: <span id="currentDeptName" class="font-bold ml-1"></span>
+      </span>
+    </div>
+  </div>
+</div>
+
+
+    <!-- Cards -->
+    <div id="docsContainer">
+      <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+
+      <!-- Empty -->
+      <div id="emptyState" class="hidden text-center py-12">
+        <div class="mx-auto w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mb-6">
+          <i class="fas fa-folder-open text-gray-400 text-3xl"></i>
+        </div>
+        <h3 class="text-xl font-medium text-gray-700 mb-2" id="emptyTitle">No documentation available</h3>
+        <p class="text-gray-500 max-w-md mx-auto" id="emptySubtitle">Please select a department to view the relevant documentation.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div id="docSidebar" class="fixed top-0 right-0 z-40 w-[30rem] h-screen bg-white shadow-lg transform translate-x-full transition-transform duration-300 ease-in-out" role="dialog" aria-modal="true" aria-labelledby="sidebarTitle">
+    <div class="brand-divider"></div>
+    <div class="p-6 h-full flex flex-col">
+      <div class="flex justify-between items-center mb-6">
+        <h3 id="sidebarTitle" class="text-2xl font-bold text-gray-800"></h3>
+        <button id="closeSidebar" class="text-gray-400 hover:text-gray-600" aria-label="Close sidebar"><i class="fas fa-times text-xl"></i></button>
+      </div>
+      <div id="sidebarContent" class="md md:prose prose-sm flex-1 overflow-y-auto text-gray-600"></div>
+      <div class="pt-4 border-t border-gray-200">
+        <!-- <button id="sidebarDownloadBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+          <i class="fas fa-download mr-2"></i> Download PDF
+        </button> -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal (mobile) -->
+  <div id="docModal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="flex items-center justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+      <div class="fixed inset-0 transition-opacity" aria-hidden="true">
+        <div class="absolute inset-0 bg-gray-500 opacity-75"></div>
+      </div>
+      <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-4xl sm:w-full">
+        <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+          <div class="sm:flex sm:items-start">
+            <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left w-full">
+              <div class="flex justify-between items-center mb-4">
+                <h3 id="modalTitle" class="text-2xl leading-6 font-bold text-gray-900"></h3>
+                <button id="closeModal" class="text-gray-400 hover:text-gray-500" aria-label="Close modal"><i class="fas fa-times"></i></button>
+              </div>
+              <div class="mt-2">
+                <div id="modalContent" class="md md:prose prose-sm text-gray-600"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+          <button type="button" id="downloadBtn" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none sm:ml-3 sm:w-auto sm:text-sm disabled:opacity-50 disabled:cursor-not-allowed">
+            <i class="fas fa-download mr-2"></i> Download PDF
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================
+       Paste your YAML inside this tag.
+       Keep the structure: departments, items[].
+       Example schema (delete this comment after pasting):
+
+       departments:
+         DM: Data Management
+         STAT: Biostatistics
+
+       items:
+         - title: EDC User Guide
+           description: How to use the EDC system
+           iconClass: "fas fa-laptop-medical"
+           accent: blue
+           tags: [EDC, SOP]
+           departments: [DM, STAT]
+           requirement:
+             DM: required
+             STAT: optional
+           content: |
+             # EDC User Guide
+             Welcome to the guide...
+           downloadUrl: "https://example.com/edc.pdf"
+  ====================== -->
+  <script type="text/yaml" id="docsYAML">
+departments:
+  RA: Regulatory Affairs
+  BDM: Biostatistics and Data Managerment
+  CO: Clinical Operations
+  CD: Clinical Development
+  DCPM: Development Coordination & Project Management
+  PrM: Precision Medicine
+items:
+- id: BDM1
+  title: CDR
+  description: Clinical Data Repository.
+  tags: [Data, Repository]
+  departments: [PrM, CD, BDM, RA]
+  requirement:
+    PrM: required
+    CD: required
+    BDM: required
+    RA: required
+  iconClass: fas fa-database
+  accent: BDM
+  downloadUrl: null
+  content: |-
+    # CDR
+    Daiichi Sankyo’s data repository system (clinical trial data, SDTM/ADaM, PK, TFL, etc.).
+    1. Intro can be found: https://dsg2ic.sharepoint.com/sites/DSI-CDR
+    2. Access : service desk
+
+    ## CDR 4.x (WDE)
+    - Raise ticket (same as 3.x).
+    - Training in **ALTOS** (“CDR Access Request”).
+    - Complete E-learning + sign electronically.
+    - Login: [CDR-SCE WDE](https://wde-dsprod.sycamoreinformatics.com) / [CDR-SCE UI](https://cdrsce-dsprod.sycamoreinformatics.com)
+    - Account: WindID (reset password required first time).
+
+    ## Notes
+    - Recommended to apply only after knowing specific project.
+    - Training completion + ALTOS signature required."
+- id: BDM2
+  title: TFL Generation
+  description: Table Figure Listing Generation
+  tags: [Report, TFL]
+  departments: [BDM]
+  requirement:
+    BDM: required
+  iconClass: fas fa-newspaper
+  accent: BDM
+  downloadUrl: null
+  content: |-
+    # TFL Generation
+
+    ## Steps to Self-Assign Training
+
+    1. When the ALTOS home page opens, go to the **Search tab** and enter **TFL** in the Search bar.
+    2. Click the **Search bar**.
+
+    > **FIGURE 20. ALTOS SEARCH FOR SELF-ASSIGN TFL TRAINING**
+
+    3. The **Form: TFL Training Assignment Request** is displayed after clicking the Search bar.
+
+    > **FIGURE 21. FORM: TFL TRAINING ASSIGNMENT REQUEST IN ALTOS**
+
+    4. Select the **“Launch”** button to open the access request form.
+    5. The request form will open. Select the appropriate **system role**:
+
+       - **System Admin**
+         - Create, modify, and deactivate user accounts in the TFL Generation System.
+
+       - **Business Admin**
+         - Create a USER Group to support a new study.
+         - Create a subscription to notify users when a study has been created.
+         - Create, register, and set up jobs for a new study.
+         - Add/edit macro packages.
+         - Configure pre-settings for a solution.
+
+       - **Lead Programmer**
+         - Create and manage a solution.
+         - Assign users to a solution.
+         - Configure parameters for a solution’s study.
+         - Configure Tables, Listings, and Figures (TLFs) for a study.
+
+       - **Programmer**
+         - Validate production and validation solutions.
+         - Configure Tables, Listings, and Figures (TLFs) for a study.
+
+    6. Submit the form. You will be requested to **eSign** to complete the process.
+    7. Once you submit, the required training will appear in your **“To-Do” list**. Complete the assigned training.
+    8. Upon completion, you will be granted the requested access to the **TFL Generation System (CONFORM™)** within **24 business hours**.
+- id: BDM3
+  title: P21E
+  description: Pinnacle21 Enterprise
+  tags: [Data, CDISC, Validation]
+  departments: [BDM]
+  requirement:
+    BDM: required
+  iconClass: fas fa-vial
+  accent: BDM
+  downloadUrl: null
+  content: |-
+    # Pinnacle21 Enterprise (P21E)
+    Tool to validate SDTM and ADaM data.
+    ## Account Setup
+    1. Fill **P21 account and role request form**, send to PL for approval.
+       [Download Form (SharePoint)](https://dsg2ic.sharepoint.com/:f:/r/sites/DSJ-Dseco-542/GDM/DMP/Documents/Pinnacle21%20Enterprise/forms?csf=1&web=1)
+    2. Email approved form to **infoserv@dsi.com**.
+    3. Receive account setup + password setup email.
+    ## Study Access
+    - Fill **P21 study access request form**, send to PL for approval.
+    - PL grants/removes study access.
+    ## Login
+    - **Link**: [P21 Portal](https://daiichisankyo.pinnacle21.net/)
+    - Account: `WinID@daiichisankyo.com.cn` or `surname.forename.xx@daiichisankyo.com.cn`
+    - Password: self-set  "
+- id: BDM4
+  title: JReview
+  description: Data review and visualization tool.
+  tags: [Data, Visualization]
+  departments: [BDM]
+  requirement:
+    BDM: required
+  iconClass: fas fa-chart-bar
+  accent: BDM
+  downloadUrl: null
+  content: |-
+    # JReview
+
+    **JReview** is an application that supports **in-house, patient-level data review** to ensure high data quality and accountability.
+
+    It provides value by:
+    - **Standardizing data visualization and review** for quick, clear, and consistent insights.
+    - **Centralizing governance of access** to patient-level clinical trial data across the company, reducing risks of inappropriate data exposure.
+
+    For more details: [JReview Knowledge Center (DSJ)](https://dsg2ic.sharepoint.com/sites/DSJ-Dseco-1113/JReviewKC/SitePages/Home.aspx)
+
+    ---
+
+    ## How to Get Access (DSJ Users)
+
+    1. Go to the **Service Portal home page** and log in with your **DSJ username and password**.
+    2. Click on **DSJ - IT Service**.
+    3. On the **Services Catalog** page:
+       - Open the **Catalogs** dropdown.
+       - Select **“Service Catalog for Global Services”**.
+       - Expand **Global Service** → Select **JReview**.
+    4. Choose the correct request type:
+       - **JReview User Provisioning** → If you do not have a JReview account.
+       - **JReview Study Access Request** → If you already have an account but need access to another study or role.
+    5. Fill out the form and click **Submit**.
+       - Processing time: **2–3 business days**.
+- id: CO1
+  title: CTMS
+  description: Clinical Trial Management System.
+  tags: [Clinical, Trial, Management]
+  departments: [CD, BDM, CO]
+  requirement:
+    CD: optional
+    BDM: optional
+    CO: required
+  iconClass: fas fa-project-diagram
+  accent: CO
+  downloadUrl: null
+  content: |-
+    # Clinical Trial Management System (CTMS)
+
+    ## What is CTMS?
+    A **Clinical Trial Management System (CTMS)** is specialized software used by pharmaceutical sponsors and clinical research organizations (CROs) to plan, track, and manage the execution of clinical trials.
+
+    ---
+
+    ## CTMS at Daiichi Sankyo
+    We use **Oracle Siebel** as our CTMS to centralize and manage trial operational data at the study, regional, and site levels, including:
+
+    - **Milestones**
+    - **Enrollment**
+    - **Contacts and accounts**
+    - **Clinical Study Team Member List (Study Roster)**
+    - **Clinical Trial Notification (CTN Japan Submission)**
+
+    ---
+
+    ## Access
+    You can access CTMS via the following link:
+    [CTMS Access Page](https://dsg2ic.sharepoint.com/sites/DSJ-Dseco-795/CTMS_EAST/SitePages/Home.aspx?OR=Teams-HL&CT=1725896006348)
+
+    ---
+
+    ## References
+    - [CTMS Introduction (G-DIM Website)](https://dsg2ic.sharepoint.com/sites/DSI-G-DIM/SitePages/Clinical.aspx)
+- id: GEN1
+  title: DocuBridge
+  description: Electronic submission publishing platform.
+  tags: [eCTD, Regulatory]
+  departments: [RA]
+  requirement:
+    RA: required
+  iconClass: fas fa-exchange-alt
+  accent: GEN
+  downloadUrl: null
+  content: |-
+    1. Intro can be found here https://dsg2ic.sharepoint.com/sites/DSJ-Dseco-1104/RIMKnowledge/SitePages/Systems%20Access%20and%20Processes.aspx
+    2. Jingfang to follow up with Abby from RA around the access
+- id: GEN2
+  title: MARS
+  description: MARS Dashboards – Metrics, Analytics & Reporting Solutions.
+  tags: [Analytics, Reporting, Oversight]
+  departments: [PrM, BDM, CO, RA]
+  requirement:
+    PrM: optional
+    BDM: optional
+    CO: optional
+    RA: optional
+  iconClass: fas fa-chart-line
+  accent: GEN
+  downloadUrl: null
+  content: |-
+    1. Intro and access can be found in the catalog
+    2. P&D access can be found in the previous email
+- id: GEN3
+  title: Citeline
+  description: Database for drug development pipelines.
+  tags: [External, Clinical, Intelligence]
+  departments: [CD, CO]
+  requirement:
+    CD: optional
+    CO: optional
+  iconClass: fas fa-globe
+  accent: GEN
+  downloadUrl: null
+  content: "1.\tRegister using your company email address via https://clinicalintelligence.citeline.com \n\n2.\tIf you find that the databases including Pharmaprojects, Trialtrove and Sitetrove are not activated after registration, please contact Citeline Client Services at clientservices@citeline.com. Please kindly mention in the email that you are from Daiichi Sankyo and that our company subscribes to Pharmaprojects, Trialtrove, and Sitetrove, and request access to these databases."
+- id: GEN4
+  title: ORION
+  description: Digital destination for journals, articles, databases.
+  tags: [Library, Knowledge, Research]
+  departments: [PrM, CD, BDM, CO, RA]
+  requirement:
+    PrM: required
+    CD: optional
+    BDM: required
+    CO: optional
+    RA: required
+  iconClass: fas fa-book
+  accent: GEN
+  downloadUrl: null
+  content: Intro can be found in ORION website
+- id: GEN5
+  title: Docusign
+  description: Digital signature platform.
+  tags: [Signature, Compliance]
+  departments: [PrM, CD, BDM, CO, RA]
+  requirement:
+    PrM: required
+    CD: required
+    BDM: required
+    CO: required
+    RA: required
+  iconClass: fas fa-pen-fancy
+  accent: GEN
+  downloadUrl: null
+  content: Intro
+- id: RA1
+  title: Vault Submissions
+  description: Regulatory submissions management system.
+  tags: [Regulatory, Submission, GxP]
+  departments: [RA, PrM, CD, BDM, CO]
+  requirement:
+    RA: required
+    PrM: required
+    CD: required
+    BDM: required
+    CO: optional
+  iconClass: fas fa-file-alt
+  accent: RA
+  downloadUrl: null
+  content: |-
+    1. Intro can be found here https://dsg2ic.sharepoint.com/sites/DSJ-Dseco-1104/RIMKnowledge/SitePages/Systems%20Access%20and%20Processes.aspx
+    2. Please note that access should follow the BDM instructions. The website access instruction is wrong.
+- id: RA2
+  title: Vault Submissions Archive
+  description: Repository for archived regulatory submissions.
+  tags: [Regulatory, Archive]
+  departments: [RA]
+  requirement:
+    RA: required
+  iconClass: fas fa-archive
+  accent: RA
+  downloadUrl: null
+  content: "1. Intro can be found here https://dsg2ic.sharepoint.com/sites/DSJ-Dseco-1104/RIMKnowledge/SitePages/Systems%20Access%20and%20Processes.aspx\n2. contact Abby for Vault submissions archive access if you belong to RS, RPM or RO team. "
+- id: RA3
+  title: CLIMB
+  description: The Core Data Sheet (CCDS) and Labeling Information Management dataBase
+  tags: [Clinical, Regulatory]
+  departments: [RA]
+  requirement:
+    RA: required
+  iconClass: fas fa-database
+  accent: RA
+  downloadUrl: null
+  content: "1. Intro can be found here https://dsg2ic.sharepoint.com/sites/DSJ-Dseco-1104/RIMKnowledge/SitePages/Systems%20Access%20and%20Processes.aspx\n2. waiting for the service catalog "
+- id: RA4
+  title: GRATIS
+  description: Global Regulatory Activity Tracking Information System.
+  tags: [Regulatory, Tracking]
+  departments: [RA]
+  requirement:
+    RA: required
+  iconClass: fas fa-tasks
+  accent: RA
+  downloadUrl: null
+  content: |-
+    1. Intro can be found here https://dsg2ic.sharepoint.com/sites/DSJ-Dseco-1104/RIMKnowledge/SitePages/Systems%20Access%20and%20Processes.aspx
+    2. Access is via Service Desk. GRATIS - User Access Request
+- id: RA5
+  title: Vault eTMF
+  description: Electronic Trial Master File.
+  tags: [eTMF, Clinical, Regulatory]
+  departments: [RA, CD, BDM, CO]
+  requirement:
+    RA: required
+    CD: required
+    BDM: required
+    CO: required
+  iconClass: fas fa-folder-open
+  accent: RA
+  downloadUrl: null
+  content: |-
+    1. Intro can't find. This intro is from a training slides "Provide internal users and CROs real-time access to clinical documentation at every point in a trial’s set-up, execution, and archival. Daiichi Sankyo benefits from reports on TMF completeness and inspection-readiness."
+    access is applied via service now. More guidance can be found https://dsg2ic.sharepoint.com/sites/DSJ-Dseco-143/AsiaCom/AsiaGrp/SitePages/Vault%20eTMF%20(Asia).aspx#InplviewHash9a34cc62-ca91-4071-bd87-833d45c6c4bf=Paged%3DTRUE-p_Modified%3D20250717%252013%253a43%253a31-p_ID%3D30-PageFirstRow%3D7
+- id: RA6
+  title: Vault Quality
+  description: Quality management vault for SOPs, policies, CAPA.
+  tags: [Quality, GxP]
+  departments: [PrM, CD, BDM, CO, RA]
+  requirement:
+    PrM: required
+    CD: required
+    BDM: required
+    CO: required
+    RA: required
+  iconClass: fas fa-check-circle
+  accent: RA
+  downloadUrl: null
+  content: Automatic activation 5 days after completing altos training
+
+  </script>
+
+  <script>
+    // ====== State ======
+    let config = null;
+    let currentDept = null; // null or 'ALL' or dept code
+    let query = '';
+
+    // ====== Elements ======
+    const departmentSelect = document.getElementById('departmentSelect');
+    const selectedDeptIndicator = document.getElementById('selectedDeptIndicator');
+    const currentDeptName = document.getElementById('currentDeptName');
+    const emptyState = document.getElementById('emptyState');
+    const emptyTitle = document.getElementById('emptyTitle');
+    const emptySubtitle = document.getElementById('emptySubtitle');
+    const cardsGrid = document.getElementById('cardsGrid');
+
+    const docSidebar = document.getElementById('docSidebar');
+    const sidebarTitle = document.getElementById('sidebarTitle');
+    const sidebarContent = document.getElementById('sidebarContent');
+    const closeSidebar = document.getElementById('closeSidebar');
+    const sidebarDownloadBtn = document.getElementById('sidebarDownloadBtn');
+
+    const docModal = document.getElementById('docModal');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalContent = document.getElementById('modalContent');
+    const closeModal = document.getElementById('closeModal');
+    const downloadBtn = document.getElementById('downloadBtn');
+
+    const searchInput = document.getElementById('searchInput');
+
+    // ====== UI helpers ======
+function accentToClasses(accent) {
+  const map = {
+ // lightBlue
+    lightBlue: {
+      border: 'border-[#00B4ED]',
+      chipBg:  'bg-[#E6F7FD]',
+      chipText:'text-[#00B4ED]',
+      iconBg:  'bg-[#CFF0FB]',
+      iconText:'text-[#00B4ED]',
+      btn:     'bg-[#00B4ED] hover:bg-[#00A2D6]'
+    },
+    // lightGreen
+    BDM: {
+      border: 'border-[#89BA17]',
+      chipBg:  'bg-[#F0F7E3]',
+      chipText:'text-[#89BA17]',
+      iconBg:  'bg-[#E1EFC2]',
+      iconText:'text-[#89BA17]',
+      btn:     'bg-[#89BA17] hover:bg-[#77A513]'
+    },
+      // yellow
+    RA: {
+      border: 'border-[#FFE900]',
+      chipBg:  'bg-[#FFFBE0]',
+      chipText:'text-[#8A7A00]',
+      iconBg:  'bg-[#FFF3A6]',
+      iconText:'text-[#8A7A00]',
+      btn:     'bg-[#FFE900] hover:bg-[#E6D200] text-[#1a1a1a]'
+    },
+          // blueLogo
+    CO: {
+      border: 'border-[#005BAA]',
+      chipBg:  'bg-[#E6F0F8]',
+      chipText:'text-[#005BAA]',
+      iconBg:  'bg-[#CFE2F1]',
+      iconText:'text-[#005BAA]',
+      btn:     'bg-[#005BAA] hover:bg-[#004F95]'
+    },
+    darkBlue: {
+      border: 'border-[#023F88]',
+      chipBg:  'bg-[#E7EDF6]',
+      chipText:'text-[#023F88]',
+      iconBg:  'bg-[#CFDBEE]',
+      iconText:'text-[#023F88]',
+      btn:     'bg-[#023F88] hover:bg-[#013673]'
+    },
+    darkGreen: {
+      border: 'border-[#00A656]',
+      chipBg:  'bg-[#E6F6EF]',
+      chipText:'text-[#007E41]',
+      iconBg:  'bg-[#CCEDDF]',
+      iconText:'text-[#007E41]',
+      btn:     'bg-[#00A656] hover:bg-[#00924C]'
+    },
+      // darkGray
+    GEN: {
+      border: 'border-[#4D4F53]',
+      chipBg:  'bg-[#F1F2F3]',
+      chipText:'text-[#4D4F53]',
+      iconBg:  'bg-[#E6E7E9]',
+      iconText:'text-[#4D4F53]',
+      btn:     'bg-[#4D4F53] hover:bg-[#424447]'
+    },
+    midGray: {
+      border: 'border-[#9A9B9C]',
+      chipBg:  'bg-[#F6F7F7]',
+      chipText:'text-[#6E6F70]',
+      iconBg:  'bg-[#ECEDED]',
+      iconText:'text-[#6E6F70]',
+      btn:     'bg-[#9A9B9C] hover:bg-[#8A8B8C]'
+    }
+  };
+  return map[accent] || map.midGray; // default: Light Blue (primary)
+}
+
+    // requirement badge mapping
+const REQ_BADGE = {
+  required: { 
+    text: 'Required',  
+    cls: 'badge bg-[#E7EDF6] text-[#023F88]' // Dark Blue background tint + Dark Blue text
+  },
+  optional: { 
+    text: 'Optional',  
+     cls: 'badge bg-[#F9FAFA] text-[#9A9B9C]' 
+  },
+  na: { 
+    text: 'N/A',   
+        cls: 'badge bg-[#F6F7F7] text-[#6E6F70]' // Light gray tint + Mid Gray text    
+  }
+};
+    function getRequirement(item, dept) {
+      if (!dept || dept === 'ALL') return null; // no badge in ALL view
+      const v = item && item.requirement && item.requirement[dept];
+      const key = v || 'optional';
+      return REQ_BADGE[key] || REQ_BADGE.optional;
+    }
+
+    // ====== Rendering ======
+    function buildCard(item) {
+      const classes = accentToClasses(item.accent);
+      const card = document.createElement('div');
+      card.className = `card bg-white rounded-lg shadow-md overflow-hidden border-l-4 ${classes.border} fade-in`;
+      card.dataset.depts = (item.departments || []).join(',');
+
+      const req = getRequirement(item, currentDept); // null in ALL
+
+card.innerHTML = `
+  <div class="p-6 h-full flex flex-col">
+    <div class="flex-1 flex flex-col">
+      <div class="flex items-start justify-between mb-3">
+        <div class="flex items-center">
+          <div class="${classes.iconBg} p-3 rounded-full mr-4">
+            <i class="${item.iconClass || 'fas fa-book'} ${classes.iconText}"></i>
+          </div>
+          <h3 class="text-xl font-bold text-gray-800">${item.title || ''}</h3>
+        </div>
+        ${req ? `<span class="${req.cls}" title="For ${currentDept}">${req.text}</span>` : ''}
+      </div>
+
+      <p class="text-gray-600 mb-4">${item.description || ''}</p>
+
+      <!-- tags Down -->
+      <div class="mt-auto mb-4 flex flex-wrap gap-2">
+        ${(item.tags || []).map(t => 
+          `<span class="px-2 py-1 ${classes.chipBg} ${classes.chipText} text-xs rounded-full">${t}</span>`
+        ).join('')}
+      </div>
+    </div>
+
+    <!-- Down -->
+    <button class="w-full ${classes.btn} text-white py-2 px-4 rounded-lg transition-colors view-btn" aria-label="View ${item.title}">
+      <i class="fas fa-book-open mr-2"></i> View Documentation
+    </button>
+  </div>`;
+
+
+      card.querySelector('.view-btn').addEventListener('click', () => openDoc(item));
+      return card;
+    }
+
+function renderCards() {
+  const q = (query || '').trim().toLowerCase();
+  cardsGrid.innerHTML = '';
+  let visible = 0;
+
+  // accent + title 排序
+  const sortedItems = (config.items || []).slice().sort((a, b) => {
+    // 先比 accent
+    if (a.accent < b.accent) return -1;
+    if (a.accent > b.accent) return 1;
+    // 如果 accent 一样，再比 title
+    const titleA = (a.title || '').toLowerCase();
+    const titleB = (b.title || '').toLowerCase();
+    return titleA.localeCompare(titleB);
+  });
+
+  for (const item of sortedItems) {
+    // by department
+    const allowedDept =
+      !currentDept ||
+      currentDept === 'ALL' ||
+      (item.departments || []).includes(currentDept);
+    if (!allowedDept) continue;
+
+    // search filter (title/description/tags)
+    const hay = [
+      item.title || '',
+      item.description || '',
+      ...(item.tags || [])
+    ].join(' ').toLowerCase();
+    if (q && !hay.includes(q)) continue;
+
+    cardsGrid.appendChild(buildCard(item));
+    visible++;
+  }
+
+  if (visible > 0) {
+    emptyState.classList.add('hidden');
+  } else {
+    emptyState.classList.remove('hidden');
+    if (!currentDept || currentDept === 'ALL') {
+      emptyTitle.textContent = 'No systems match your filters';
+    } else {
+      emptyTitle.textContent = 'No systems in this department';
+    }
+    emptySubtitle.textContent = q
+      ? `Try clearing the search “${query}” or choose a different department.`
+      : `Please adjust filters to view the relevant documentation.`;
+  }
+}
+
+
+    function populateDepartments() {
+      // clear extras (keep placeholder)
+      while (departmentSelect.options.length > 1) departmentSelect.remove(1);
+      // Inject ALL at the top (even if not in YAML)
+      const depts = Object.assign({ ALL: 'All Systems' }, config.departments || {});
+      Object.entries(depts).forEach(([code, name]) => {
+        const opt = document.createElement('option');
+        opt.value = code; opt.textContent = name;
+        departmentSelect.appendChild(opt);
+      });
+    }
+
+    function setDept(value) {
+      currentDept = value || null;
+
+      selectedDeptIndicator.classList.remove('hidden');
+      if (!currentDept || currentDept === 'ALL') {
+        currentDeptName.textContent = (config.departments && config.departments.ALL) || 'All Systems';
+      } else {
+        currentDeptName.textContent = (config.departments || {})[currentDept] || currentDept;
+      }
+      renderCards();
+      // persist + hash (optional)
+      try { localStorage.setItem('cdv_dept', currentDept || 'ALL'); } catch {}
+      if (currentDept) history.replaceState(null, '', `#/dept/${currentDept}`);
+    }
+
+    async function openDoc(item) {
+      const isDesktop = window.innerWidth >= 768;
+
+      // YAML-embedded Markdown only (simplified)
+      const md = (typeof item.content === 'string' && item.content.trim().length)
+        ? item.content
+        : '# No content available';
+      const html = marked.parse(md);
+
+      if (isDesktop) {
+        sidebarTitle.textContent = item.title || '';
+        sidebarContent.innerHTML = html;
+        docSidebar.classList.remove('translate-x-full');
+        if (item.downloadUrl) {
+          sidebarDownloadBtn.disabled = false;
+          sidebarDownloadBtn.onclick = () => handleDownload(item);
+        } else {
+          sidebarDownloadBtn.disabled = true;
+          sidebarDownloadBtn.onclick = null;
+        }
+      } else {
+        modalTitle.textContent = item.title || '';
+        modalContent.innerHTML = html;
+        docModal.classList.remove('hidden');
+        if (item.downloadUrl) {
+          downloadBtn.disabled = false;
+          downloadBtn.onclick = () => handleDownload(item);
+        } else {
+          downloadBtn.disabled = true;
+          downloadBtn.onclick = null;
+        }
+      }
+    }
+
+    function handleDownload(item) {
+      if (item.downloadUrl) window.open(item.downloadUrl, '_blank');
+    }
+
+    // ====== Wiring ======
+    function wireUI() {
+      departmentSelect.addEventListener('change', (e) => {
+        setDept(e.target.value);
+      });
+      departmentSelect.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') setDept(departmentSelect.value);
+      });
+      searchInput.addEventListener('input', (e) => {
+        query = e.target.value || '';
+        try { localStorage.setItem('cdv_query', query); } catch {}
+        renderCards();
+      });
+      closeSidebar.addEventListener('click', () => docSidebar.classList.add('translate-x-full'));
+      closeModal.addEventListener('click', () => docModal.classList.add('hidden'));
+
+      // click outside to close
+      window.addEventListener('click', (event) => {
+        if (event.target === docModal) docModal.classList.add('hidden');
+      });
+      window.addEventListener('click', (event) => {
+        if (!docSidebar.contains(event.target) && !event.target.closest('.view-btn') && !docSidebar.classList.contains('translate-x-full')) {
+          docSidebar.classList.add('translate-x-full');
+        }
+      });
+      window.addEventListener('resize', () => { if (window.innerWidth < 768) docSidebar.classList.add('translate-x-full'); });
+    }
+
+    function applyHash() {
+      const h = location.hash.replace(/^#\/?/, '');
+      if (!h) return;
+      const parts = h.split('/');
+      if (parts[0] === 'dept' && parts[1]) {
+        // select in UI if option exists
+        const val = parts[1];
+        const opt = Array.from(departmentSelect.options).find(o => o.value === val);
+        if (opt) {
+          departmentSelect.value = val;
+          setDept(val);
+        }
+      }
+    }
+
+    function loadConfigFromInlineYAML() {
+      try {
+        const yamlEl = document.getElementById('docsYAML');
+        const text = (yamlEl && yamlEl.textContent) ? yamlEl.textContent : '';
+        const data = text.trim().length ? (jsyaml.load(text) || {}) : {};
+        data.items = Array.isArray(data.items) ? data.items : [];
+        data.departments = (typeof data.departments === 'object' && data.departments) ? data.departments : {};
+        config = data;
+
+        populateDepartments();
+
+        // restore last dept/query
+        let savedDept = null, savedQuery = '';
+        try {
+          savedDept = localStorage.getItem('cdv_dept');
+          savedQuery = localStorage.getItem('cdv_query') || '';
+        } catch {}
+
+        if (savedQuery) {
+          query = savedQuery;
+          searchInput.value = query;
+        }
+
+        if (savedDept) {
+          departmentSelect.value = savedDept;
+          setDept(savedDept);
+        } else {
+          // default to ALL
+          departmentSelect.value = 'ALL';
+          setDept('ALL');
+        }
+
+        // apply URL hash if present
+        applyHash();
+
+        // If no YAML present, show a friendly hint
+        if (!text.trim().length) {
+          const hint = document.createElement('div');
+          hint.className = 'col-span-full';
+          hint.innerHTML = `
+            <div class="p-6 bg-white rounded-lg shadow-sm border border-amber-200 text-amber-800">
+              No inline YAML found. Edit this file and paste your YAML inside <code>&lt;script type=\"text/yaml\" id=\"docsYAML\"&gt;...&lt;/script&gt;</code>.
+            </div>`;
+          cardsGrid.appendChild(hint);
+          emptyState.classList.add('hidden');
+        }
+      } catch (err) {
+        console.error(err);
+        cardsGrid.innerHTML = `
+          <div class="col-span-full">
+            <div class="p-6 bg-white rounded-lg shadow-sm border border-rose-200 text-rose-800">
+              Unable to parse inline YAML. Please ensure it is valid YAML.<br/>Error: ${err.message}
+            </div>
+          </div>`;
+        emptyState.classList.add('hidden');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => { wireUI(); loadConfigFromInlineYAML(); });
+  </script>
+</body>
+</html>
